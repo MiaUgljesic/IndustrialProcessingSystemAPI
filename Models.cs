@@ -14,7 +14,7 @@ namespace IndustrialSystem
         public Guid Id { get; set; }
         public JobType Type { get; set; }
         public string Payload { get; set; }
-        public int Priority { get; set; } // Manji broj = veci prioritet
+        public int Priority { get; set; } // Smaller number = higher priority
     }
 
     public class JobHandle
@@ -23,7 +23,7 @@ namespace IndustrialSystem
         public Task<int> Result { get; set; }
     }
 
-    // Pomocna klasa za LINQ izvestaje
+    // Helper class for LINQ reports
     public class JobRecord
     {
         public Job Job { get; set; }
