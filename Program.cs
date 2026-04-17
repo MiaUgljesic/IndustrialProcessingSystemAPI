@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using static IndustrialSystem.SystemConstants;
 
 namespace IndustrialSystem
 {
@@ -13,9 +14,13 @@ namespace IndustrialSystem
 
         static async Task Main(string[] args)
         {
+
+            // Clean start 
+            InitializeStorage();
+
             // 1. Configuration Loading
             // Extracting system parameters from the XML configuration file
-            XDocument config = XDocument.Load("SystemConfig.xml");
+            XDocument config = XDocument.Load(ConfigFilePath);
             var root = config.Root;
 
             int workerCount = int.Parse(root.Element("WorkerCount").Value);
@@ -57,7 +62,7 @@ namespace IndustrialSystem
 
             // 4. Producer Simulation
             // Scaling the system by running 5 independent producer tasks
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < workerCount; i++)
             {
                 Task.Run(() => ProducerLoop(system));
             }
@@ -66,13 +71,41 @@ namespace IndustrialSystem
             Console.ReadLine();
         }
 
+        private static void InitializeStorage()
+        {
+            try
+            {
+
+                // Clean up the log file
+                if (File.Exists(LogFilePath))
+                {
+                    File.Delete(LogFilePath);
+                    Console.WriteLine("[Setup] Existing log file removed.");
+                }
+
+                // Clean up the reports directory
+                if (Directory.Exists(ReportsDirectory))
+                {
+                    Directory.Delete(ReportsDirectory, true);
+                    Console.WriteLine("[Setup] Reports directory cleared.");
+                }
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"[Setup Error] Files are currently in use: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Setup Error] Unexpected error during initialization: {ex.Message}");
+            }
+        }
         private static async Task WriteLogAsync(string message)
         {
             // Thread-safe asynchronous logging using SemaphoreSlim
             await _fileSemaphore.WaitAsync();
             try
             {
-                await File.AppendAllTextAsync("system_events.log", message + Environment.NewLine);
+                await File.AppendAllTextAsync(LogFilePath, message + Environment.NewLine);
                 Console.WriteLine(message);
             }
             finally
@@ -97,8 +130,8 @@ namespace IndustrialSystem
                     // Randomly generating job data (Prime calculation or IO delay)
                     JobType type = rnd.NextDouble() > 0.5 ? JobType.Prime : JobType.IO;
                     string payload = (type == JobType.Prime)
-                        ? $"numbers:{rnd.Next(10, 500)},threads:{rnd.Next(1, 2)}"
-                        : $"delay:{rnd.Next(200, 800)}";
+                        ? $"numbers:{rnd.Next(20000, 40000)},threads:{rnd.Next(1, 8)}"
+                        : $"delay:{rnd.Next(100, 2600)}";
 
                     Job newJob = new Job
                     {
@@ -113,7 +146,7 @@ namespace IndustrialSystem
                 }
                 catch (Exception ex)
                 {
-                    // Handle submission failures (e.g., Queue Full) without crashing the producer thread
+                    // Handle submission failures without crashing the producer thread
                     Console.WriteLine($"[Producer Error] Submission failed: {ex.Message}");
                 }
             }

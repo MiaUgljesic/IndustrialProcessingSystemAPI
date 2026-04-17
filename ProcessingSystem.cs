@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using static IndustrialSystem.SystemConstants;
 
 namespace IndustrialSystem
 {
@@ -54,7 +55,7 @@ namespace IndustrialSystem
                 if (_allJobs.ContainsKey(job.Id))
                     return null;
 
-                // Backpressure mechanism: Prevent system overload by limiting queue size
+                // Prevent system overload by limiting queue size
                 if (_queue.Count >= _maxQueueSize)
                     throw new InvalidOperationException("Queue is full!");
 
@@ -80,7 +81,7 @@ namespace IndustrialSystem
 
                 lock (_lock)
                 {
-                    // Efficient waiting: Thread sleeps until signaled by Pulse()
+                    // Thread sleeps until signaled by Pulse()
                     while (_queue.Count == 0)
                     {
                         Monitor.Wait(_lock);
@@ -137,7 +138,7 @@ namespace IndustrialSystem
 
             if (!success)
             {
-                // Terminal failure: Job aborted after all retry attempts
+                //  Job aborted after all retry attempts
                 if (JobFailed != null) await JobFailed.Invoke(job.Id, 0, "ABORT");
                 tcs.TrySetException(new TimeoutException("Job aborted after 3 failed attempts."));
                 lock (_lock) _history.Add(new JobRecord { Job = job, Status = "ABORT", Duration = sw.Elapsed });
@@ -191,11 +192,11 @@ namespace IndustrialSystem
 
         private async Task ReportLoopAsync()
         {
-            if (!Directory.Exists("Reports")) Directory.CreateDirectory("Reports");
+            if (!Directory.Exists(ReportsDirectory)) Directory.CreateDirectory(ReportsDirectory);
 
             while (true)
             {
-                // Generating report every 60 seconds
+                // Generating report every minute
                 await Task.Delay(TimeSpan.FromMinutes(1));
 
                 List<JobRecord> currentHistory;
@@ -204,7 +205,7 @@ namespace IndustrialSystem
                     currentHistory = _history.ToList();
                 }
 
-                // Advanced Data Analysis: Using LINQ to group and aggregate processing history
+                // Using LINQ to group and aggregate processing history
                 var reportData = from x in currentHistory
                                  group x by x.Job.Type into g
                                  select new
@@ -233,10 +234,28 @@ namespace IndustrialSystem
                 );
 
                 // Circular logging: Overwriting files to maintain exactly 10 report files
-                string filePath = $"Reports\\report_{_reportIndex}.xml";
+                string filePath = $"{ReportsDirectory}\\report_{_reportIndex}.xml";
                 xml.Save(filePath);
 
                 _reportIndex = (_reportIndex + 1) % 10;
+            }
+        }
+
+        public Job GetJob(Guid id)
+        {
+            lock (_lock)
+            {
+                if (_allJobs.TryGetValue(id, out Job job))
+                {
+                    return new Job
+                    {
+                        Id = job.Id,
+                        Type = job.Type,
+                        Payload = job.Payload,
+                        Priority = job.Priority
+                    };
+                }
+                return null; 
             }
         }
     }
