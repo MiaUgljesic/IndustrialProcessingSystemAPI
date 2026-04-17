@@ -93,7 +93,6 @@ namespace IndustrialSystem
                 }
 
                 // Processing is performed outside the lock to maximize concurrency
-                // fire-and-forget task execution for the worker thread
                 _ = ProcessJobWithRetryAsync(currentJob, currentTcs);
             }
         }
