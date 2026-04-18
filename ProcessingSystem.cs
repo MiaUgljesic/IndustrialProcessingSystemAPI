@@ -266,7 +266,7 @@ namespace IndustrialSystem
                 // Since the queue doesn't guarantee order during iteration, we sort manually
                 return _queue.UnorderedItems
                     .Select(x => x.Element)                 // Get the Job objects
-                    .OrderByDescending(j => j.Priority)      // Sort by priority (highest first)
+                    .OrderBy(j => j.Priority)      // Sort by priority
                     .Take(n)                                // Take only the requested N items
                     .ToList();                              // Create a copy while still inside the lock
             }
