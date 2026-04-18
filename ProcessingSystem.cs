@@ -257,5 +257,19 @@ namespace IndustrialSystem
                 return null; 
             }
         }
+
+        public IEnumerable<Job> GetTopJobs(int n)
+        {
+            lock (_lock)
+            {
+                // UnorderedItems allows us to look at the elements without removing them (no dequeue)
+                // Since the queue doesn't guarantee order during iteration, we sort manually
+                return _queue.UnorderedItems
+                    .Select(x => x.Element)                 // Get the Job objects
+                    .OrderByDescending(j => j.Priority)      // Sort by priority (highest first)
+                    .Take(n)                                // Take only the requested N items
+                    .ToList();                              // Create a copy while still inside the lock
+            }
+        }
     }
 }
